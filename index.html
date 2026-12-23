@@ -172,14 +172,14 @@ aside{border-right:2px solid #e0a820}.top{border-bottom:2px solid #e0a820}th{col
 <div><label for="fDari">Dari</label><input type="date" id="fDari"></div><div><label for="fSampai">Sampai</label><input type="date" id="fSampai"></div>
 <div><label for="fJenis">Jenis</label><select id="fJenis"><option value="">Semua</option><option>Pemasukan</option><option>Pengeluaran</option></select></div>
 <div><label for="xQ">Cari</label><input id="xQ" type="search" placeholder="nama, uraian, kategori, jumlah…" autocomplete="off"></div>
-<button class="btn" id="bAdd">+ Tambah transaksi</button><button class="btn alt" id="bCsv">Unduh Excel (CSV)</button><button class="btn alt" id="bPrint">Cetak</button></div>
+<button class="btn" id="bAdd">+ Tambah transaksi</button><button class="btn alt" id="bCsv">Unduh Excel (.xlsx)</button><button class="btn alt" id="bPrint">Cetak</button></div>
 <div class="card wrap"><table><thead><tr><th>Tanggal</th><th>Bidang</th><th>Jenis</th><th>Kategori</th><th>Rekening</th><th class="r">Jumlah</th><th>Uraian</th><th class="noprint"></th></tr></thead><tbody id="tbTrx"></tbody></table></div></section>
 
 <section id="t-lap" class="hide"><div class="row noprint"><div><label for="lBln">Bulan laporan</label><input type="month" id="lBln"></div>
-<button class="btn alt" id="bX1">Unduh Excel (CSV)</button><button class="btn gold" id="bPdf">Unduh PDF / Cetak</button><span id="kWrap" class="noprint" style="display:inline-flex;gap:8px;align-items:center"></span></div><div id="lOut"></div></section>
+<button class="btn alt" id="bX1">Unduh Excel (.xlsx)</button><button class="btn gold" id="bPdf">Unduh PDF / Cetak</button><span id="kWrap" class="noprint" style="display:inline-flex;gap:8px;align-items:center"></span></div><div id="lOut"></div></section>
 
 <section id="t-rek" class="hide"><div class="row noprint"><div><label for="rBln">Periode (kosongkan = semua)</label><input type="month" id="rBln"></div>
-<button class="btn alt" id="bX2">Unduh Excel (CSV)</button><button class="btn gold" id="bPdf2">Unduh PDF / Cetak</button></div><div id="rOut"></div></section>
+<button class="btn alt" id="bX2">Unduh Excel (.xlsx)</button><button class="btn gold" id="bPdf2">Unduh PDF / Cetak</button></div><div id="rOut"></div></section>
 
 <section id="t-mus" class="hide"><div class="row noprint"><button class="btn alt" id="bXm">Unduh Excel (.xlsx)</button><button class="btn gold" id="bPm">Unduh PDF / Cetak</button><input id="mQ" type="search" placeholder="🔍 Cari nama, wilayah, asnaf…" autocomplete="off" style="flex:1 1 200px"></div>
 <div class="row noprint" id="rowMus"><button class="btn" id="bAddM">+ Tambah mustahiq</button><button class="btn alt" id="bImp">Impor dari CSV</button></div>
@@ -570,6 +570,14 @@ $('tg').addEventListener('click',e=>{const b=e.target.closest('[data-geser]');if
 $('tg').addEventListener('scroll',e=>{const k=e.target;if(k.classList&&k.classList.contains('buku')&&k.nextElementSibling)k.nextElementSibling.querySelector('span').textContent=`Halaman ${Math.round(k.scrollLeft/k.clientWidth)+1} dari ${k.children.length}`},true);
 /* ---------- Unduh data mustahiq (Excel & PDF) ---------- */
 const muatXlsx=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const ekspor=async(nama,R,o={})=>{const angka=o.angka||[],lebar=o.lebar||[];
+ try{await muatXlsx();const ws=XLSX.utils.aoa_to_sheet(R);ws['!cols']=lebar.map(w=>({wch:w}));
+  const rg=XLSX.utils.decode_range(ws['!ref']);for(let r=1;r<=rg.e.r;r++)angka.forEach(c=>{const x=ws[XLSX.utils.encode_cell({r,c})];if(x&&typeof x.v==='number')x.z='#,##0'});
+  ws['!autofilter']={ref:ws['!ref']};const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,o.sheet||'Data');XLSX.writeFile(wb,nama+'.xlsx');toast('File Excel diunduh')}
+ catch(e){unduh(nama+'.csv',R);toast('Excel tidak bisa dimuat, file CSV diunduh sebagai gantinya',1)}};
+$('bCsv').onclick=()=>ekspor('laporan-keuangan-'+hariIni(),[['Tanggal','Bidang','Jenis','Kategori','Rekening','Jumlah (Rp)','Uraian','Pihak']].concat(saring().map(t=>[t.tanggal,D.bidang[t.bidang],t.jenis,t.kategori,t.rekening,t.jumlah,t.uraian,t.pihak])),{sheet:'Transaksi',angka:[5],lebar:[12,28,12,22,16,14,32,24]});
+$('bX1').onclick=()=>ekspor('laporan-bulanan-'+($('lBln').value||hariIni().slice(0,7)),LAPX.map((r,i)=>i?r:r.map(x=>x==='Jumlah'?'Jumlah (Rp)':x)),{sheet:'Laporan Bulanan',angka:[5],lebar:[12,28,12,22,16,14,32,24]});
+$('bX2').onclick=()=>ekspor('rekap-rekening',REKX,{sheet:'Rekap Rekening',angka:[1,2,3],lebar:[24,16,16,16]});
 const barisMus=()=>[['No','Nama','Asnaf','Bidang','Wilayah','NIK/KK','Bantuan','Status santunan','Nominal santunan (Rp)']].concat(musTampil().map((x,i)=>{const t=x.bidang==='1'||x.bidang==='2',s=t&&D.san&&D.san[x.id]!==undefined;return[i+1,x.nama,x.asnaf,D.bidang[x.bidang],x.wilayah,x.nik||'-',x.bantuan,t?(s?'Sudah menerima':'Belum menerima'):'-',s?D.san[x.id]:'']}));
 $('bXm').onclick=async()=>{const R=barisMus(),nama='mustahiq-'+(bn()||'semua').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+hariIni()+'.xlsx';
  try{await muatXlsx();const ws=XLSX.utils.aoa_to_sheet(R);ws['!cols']=[5,28,14,28,12,20,22,16,20].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Mustahiq');XLSX.writeFile(wb,nama);toast('File Excel diunduh')}
